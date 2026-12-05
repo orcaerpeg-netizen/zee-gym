@@ -3,9 +3,14 @@ import { NextRequest, NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const origin =
-    req.nextUrl.origin || process.env.NEXT_PUBLIC_APP_URL || "https://zee-gym-ten.vercel.app";
-  const cleanOrigin = origin.replace(/\/+$/, "");
+  const defaultOrigin = (
+    process.env.NEXT_PUBLIC_APP_URL || "https://zee-gym-ten.vercel.app"
+  ).replace(/\/+$/, "");
+  const fwdHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  const fwdProto = req.headers.get("x-forwarded-proto") || "https";
+  const cleanOrigin = (
+    fwdHost ? `${fwdProto}://${fwdHost}` : req.nextUrl.origin || defaultOrigin
+  ).replace(/\/+$/, "");
 
   const target = req.nextUrl.searchParams.get("target") || "admin";
   const urlPath =

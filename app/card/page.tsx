@@ -20,7 +20,8 @@ import OrcaSignature from "@/components/OrcaSignature";
 import PwaInstallButton from "@/components/PwaInstallButton";
 
 export default function GymSmartCardPage() {
-  const [origin, setOrigin] = useState("https://zee-gym-ten.vercel.app");
+  const defaultOrigin = (process.env.NEXT_PUBLIC_APP_URL || "https://zee-gym-ten.vercel.app").replace(/\/+$/, "");
+  const [origin, setOrigin] = useState(defaultOrigin);
   const [landingQr, setLandingQr] = useState("");
   const [memberQr, setMemberQr] = useState("");
   const [menSchedule, setMenSchedule] = useState<Array<{ days: string; hours: string; note?: string }>>([]);
@@ -28,7 +29,7 @@ export default function GymSmartCardPage() {
   const [settings, setSettings] = useState<any>(null);
 
   useEffect(() => {
-    const currentOrigin = typeof window !== "undefined" ? window.location.origin : "https://zee-gym-ten.vercel.app";
+    const currentOrigin = typeof window !== "undefined" ? window.location.origin : defaultOrigin;
     setOrigin(currentOrigin);
 
     Promise.all([

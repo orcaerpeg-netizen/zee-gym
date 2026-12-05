@@ -302,15 +302,24 @@ export default function AdminPortalPage() {
             <div className="flex flex-wrap items-center gap-2">
               <PwaInstallButton variant="compact" target="admin" />
               <Link
+                href="/card"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-black text-emerald-800 inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+              >
+                <QrCode size={14} />
+                <span>الكارت الذكي</span>
+              </Link>
+              <Link
                 href="/"
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 shrink-0 whitespace-nowrap"
               >
                 الموقع العام
               </Link>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-black flex items-center gap-1 cursor-pointer"
+                className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-black inline-flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
               >
                 <LogOut size={14} />
                 <span>خروج</span>

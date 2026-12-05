@@ -290,12 +290,12 @@ export default function ZeeGymLandingPage() {
             <a href="#trial" className="hover:text-emerald-700 transition">احجز تجربتك</a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {cartItemsCount > 0 && (
               <button
                 type="button"
                 onClick={() => setShowCartModal(true)}
-                className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-xs cursor-pointer transition"
+                className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-xs cursor-pointer transition shrink-0"
               >
                 <ShoppingCart size={14} />
                 <span>طلباتي ({cartItemsCount})</span>
@@ -304,17 +304,17 @@ export default function ZeeGymLandingPage() {
             <PwaInstallButton variant="compact" target="landing" />
             <Link
               href="/member"
-              className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition"
+              className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition shrink-0"
             >
               <QrCode size={14} />
               <span>{memberSession ? memberSession.name.split(" ")[0] : "كارت العضو"}</span>
             </Link>
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shadow-xs transition"
+              className="inline-flex items-center gap-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shadow-xs transition shrink-0"
             >
               <Shield size={14} />
-              <span className="hidden sm:inline">الإدارة</span>
+              <span>الإدارة</span>
             </Link>
           </div>
         </div>
