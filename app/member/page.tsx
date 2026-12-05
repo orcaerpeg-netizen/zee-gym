@@ -80,6 +80,24 @@ export default function MemberPortalPage() {
         }
       })
       .catch(() => {});
+
+    try {
+      const saved = localStorage.getItem("zee_member_session");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.id) {
+          fetch(`/api/members?id=${encodeURIComponent(parsed.id)}`)
+            .then((r) => r.json())
+            .then((d) => {
+              if (d.success && d.member) {
+                setMember(d.member);
+                localStorage.setItem("zee_member_session", JSON.stringify(d.member));
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {}
   }, []);
 
   useEffect(() => {
@@ -423,6 +441,9 @@ export default function MemberPortalPage() {
   const isLadies = member.gender === "FEMALE";
   const scheduleForMember = isLadies ? womenSchedule : menSchedule;
   const qrImgSrc = qrFallback || member.qrCode;
+  const staffAlertsCount = chatMessages.filter((m) => m.senderType === "STAFF").length;
+  const remainingAmount = Number(latestSub?.remainingAmount || 0);
+  const isExpiringSoon = !isExpired && !isFrozen && daysLeft <= 5;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-10" dir="rtl">
@@ -458,6 +479,34 @@ export default function MemberPortalPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 pt-6 space-y-6">
+        {/* Subscription & Dues Alerts Banner for Member */}
+        {(isExpired || isExpiringSoon || remainingAmount > 0) && (
+          <div className="space-y-2 print:hidden">
+            {isExpired && (
+              <div className="rounded-2xl border-2 border-rose-300 bg-rose-50 px-4 py-3 text-xs font-black text-rose-800 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  ⛔ تنبيه مهم: اشتراكك في الجيم منتهي{latestSub?.endDate ? ` بتاريخ ${new Date(latestSub.endDate).toLocaleDateString("ar-EG")}` : ""}. برجاء التجديد من الاستقبال لاستمرار الدخول بالـ QR.
+                </span>
+              </div>
+            )}
+            {isExpiringSoon && (
+              <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-xs font-black text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  ⏳ تذكير موعد التجديد: متبقي {daysLeft} يوم فقط على انتهاء اشتراكك بتاريخ{" "}
+                  {latestSub?.endDate ? new Date(latestSub.endDate).toLocaleDateString("ar-EG") : ""}.
+                </span>
+              </div>
+            )}
+            {remainingAmount > 0 && (
+              <div className="rounded-2xl border-2 border-orange-300 bg-orange-50 px-4 py-3 text-xs font-black text-orange-900 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  💰 تنبيه مالي: يوجد مبلغ متبقي على اشتراكك الحالي قدره {remainingAmount} ج.م. يرجى السداد في مكتب الاستقبال.
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tabs */}
         <div className="flex flex-wrap gap-2 print:hidden">
           {[
@@ -466,7 +515,11 @@ export default function MemberPortalPage() {
             { id: "INBODY", label: "قياسات InBody", icon: <Activity size={15} /> },
             { id: "WORKOUT", label: "التمرين والتغذية", icon: <Dumbbell size={15} /> },
             { id: "ATTENDANCE", label: "سجل الحضور", icon: <Calendar size={15} /> },
-            { id: "CHAT", label: "محادثة الكابتن", icon: <MessageSquare size={15} /> },
+            {
+              id: "CHAT",
+              label: staffAlertsCount > 0 ? `التنبيهات والمحادثة (${staffAlertsCount})` : "التنبيهات والمحادثة",
+              icon: <MessageSquare size={15} />,
+            },
           ].map((t) => (
             <button
               key={t.id}
@@ -551,7 +604,7 @@ export default function MemberPortalPage() {
                   </div>
 
                   {/* Subscription Status Card */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
                       <div className="text-[10px] text-slate-500 font-bold">حالة الاشتراك</div>
                       <div
@@ -573,9 +626,27 @@ export default function MemberPortalPage() {
                       </div>
                     </div>
                     <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
-                      <div className="text-[10px] text-slate-500 font-bold">المتبقي</div>
-                      <div className="text-xs font-black text-emerald-700 mt-0.5">
-                        {isExpired ? "0 يوم" : `${daysLeft} يوم`}
+                      <div className="text-[10px] text-slate-500 font-bold">المتبقي بالأيام</div>
+                      <div className={`text-xs font-black mt-0.5 ${isExpired ? "text-rose-600" : isExpiringSoon ? "text-amber-600" : "text-emerald-700"}`}>
+                        {isExpired ? "منتهي (0 يوم)" : `${daysLeft} يوم`}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                      <div className="text-[10px] text-slate-500 font-bold">تاريخ الانتهاء</div>
+                      <div className="text-xs font-black text-slate-900 mt-0.5">
+                        {latestSub?.endDate ? new Date(latestSub.endDate).toLocaleDateString("ar-EG") : "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">
+                      <div className="text-[10px] text-slate-500 font-bold">المدفوع / المتبقي</div>
+                      <div className="text-xs font-black text-slate-900 mt-0.5">
+                        {latestSub ? (
+                          remainingAmount > 0 ? (
+                            <span className="text-rose-700">{latestSub.paidAmount} / باقي {remainingAmount} ج.م</span>
+                          ) : (
+                            <span className="text-emerald-700">{latestSub.paidAmount} ج.م (خالص)</span>
+                          )
+                        ) : "—"}
                       </div>
                     </div>
                     <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3">

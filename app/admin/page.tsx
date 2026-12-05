@@ -280,6 +280,33 @@ export default function AdminPortalPage() {
   const menCount = members.filter((m) => m.gender === "MALE").length;
   const womenCount = members.filter((m) => m.gender === "FEMALE").length;
 
+  const subAlerts = members.reduce(
+    (acc, m) => {
+      const sub = m.subscriptions?.[0];
+      if (!sub) return acc;
+      const daysLeft = Math.ceil(
+        (new Date(sub.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+      );
+      if (sub.status === "EXPIRED" || daysLeft <= 0) {
+        acc.expired += 1;
+        acc.items.push({ member: m, sub, kind: "EXPIRED", daysLeft });
+      } else if (daysLeft <= 5 && sub.status === "ACTIVE") {
+        acc.expiringSoon += 1;
+        acc.items.push({ member: m, sub, kind: "EXPIRING", daysLeft });
+      }
+      if ((sub.remainingAmount || 0) > 0) {
+        acc.duesCount += 1;
+        acc.totalDues += Number(sub.remainingAmount) || 0;
+        if (daysLeft > 5 && sub.status === "ACTIVE") {
+          acc.items.push({ member: m, sub, kind: "DUE", daysLeft });
+        }
+      }
+      return acc;
+    },
+    { expired: 0, expiringSoon: 0, duesCount: 0, totalDues: 0, items: [] as Array<any> }
+  );
+  const totalAlertCount = subAlerts.expired + subAlerts.expiringSoon + subAlerts.duesCount;
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between" dir="rtl">
       <div>
@@ -341,7 +368,12 @@ export default function AdminPortalPage() {
                 }`}
               >
                 {t.icon}
-                <span>{t.label}</span>
+                <span>{t.id === "MEMBERS" ? "الأعضاء والاشتراكات" : t.label}</span>
+                {t.id === "MEMBERS" && totalAlertCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none">
+                    {totalAlertCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -402,6 +434,64 @@ export default function AdminPortalPage() {
                   ))}
                 </div>
               </div>
+
+              {/* Subscription Expiry & Dues Alert Center */}
+              <div className="bg-white border-2 border-amber-200 rounded-3xl p-5 space-y-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">
+                      🔔 مركز تنبيهات الاشتراكات والتحصيل المالي
+                    </h3>
+                    <p className="text-[11px] text-slate-500 font-bold">
+                      قريب الانتهاء (≤ 5 أيام): {subAlerts.expiringSoon} • منتهي: {subAlerts.expired} • متبقي تحصيل: {subAlerts.duesCount} عضو ({subAlerts.totalDues} ج.م)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("MEMBERS")}
+                    className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black cursor-pointer transition"
+                  >
+                    إدارة الاشتراكات والتحصيل وتنبيه الأعضاء
+                  </button>
+                </div>
+
+                {subAlerts.items.length === 0 ? (
+                  <div className="text-xs text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                    ✅ جميع اشتراكات المشتركين سارية ومسددة بالكامل حالياً.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {subAlerts.items.slice(0, 6).map(({ member, sub, kind, daysLeft }: any) => (
+                      <div
+                        key={member.id}
+                        className="p-3 rounded-2xl bg-amber-50/60 border border-amber-200 text-xs flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <div className="font-black text-slate-900">
+                            {member.name}{" "}
+                            <span className="font-mono text-[10px] text-slate-500">({member.memberCode})</span>
+                          </div>
+                          <div className="text-[11px] font-bold text-amber-800">
+                            {kind === "EXPIRED"
+                              ? `⛔ منتهي منذ ${Math.abs(daysLeft)} يوم`
+                              : kind === "EXPIRING"
+                              ? `⏳ ينتهي خلال ${daysLeft} يوم`
+                              : `💰 متبقي تحصيل: ${sub.remainingAmount} ج.م`}
+                            {sub.remainingAmount > 0 && kind !== "DUE" ? ` • متبقي ${sub.remainingAmount} ج.م` : ""}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("MEMBERS")}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[10px] font-black shrink-0 cursor-pointer"
+                        >
+                          تحصيل/تجديد
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -411,11 +501,17 @@ export default function AdminPortalPage() {
               staffUser={staffUser}
               plans={plans}
               coaches={coaches}
+              onDataChanged={() => loadCoreData(staffUser)}
             />
           )}
 
           {(activeTab === "POS" || activeTab === "TREASURY") && (
-            <PosCafeTreasuryTab mode={activeTab} staffUser={staffUser} members={members} />
+            <PosCafeTreasuryTab
+              mode={activeTab}
+              staffUser={staffUser}
+              members={members}
+              onDataChanged={() => loadCoreData(staffUser)}
+            />
           )}
 
           {(activeTab === "EQUIPMENT" ||

@@ -168,6 +168,18 @@ export async function POST(req: Request) {
       }
     } catch {}
 
+    const alertWarnings: string[] = [];
+    if (daysRemaining <= 5) {
+      alertWarnings.push(
+        daysRemaining === 0
+          ? "تنبيه: اليوم هو آخر يوم في الاشتراك — برجاء التذكير بالتجديد"
+          : `تنبيه: الاشتراك ينتهي خلال ${daysRemaining} يوم (${new Date(latestSub.endDate).toLocaleDateString("ar-EG")})`
+      );
+    }
+    if (latestSub.remainingAmount > 0) {
+      alertWarnings.push(`متبقي على المشترك ${latestSub.remainingAmount} ج.م من قيمة الاشتراك`);
+    }
+
     const attendance = await prisma.attendance.create({
       data: {
         memberId: member.id,
@@ -183,6 +195,7 @@ export async function POST(req: Request) {
       valid: true,
       status: "ACTIVE",
       message: `✅ أهلاً بك في ZEE GYM! تم تسجيل الحضور بنجاح`,
+      alertWarnings,
       member: {
         id: member.id,
         name: member.name,
@@ -200,6 +213,9 @@ export async function POST(req: Request) {
         daysRemaining,
         startDate: latestSub.startDate,
         endDate: latestSub.endDate,
+        price: latestSub.price,
+        paidAmount: latestSub.paidAmount,
+        remainingAmount: latestSub.remainingAmount,
       },
       checkInTime: attendance.checkInTime,
     });

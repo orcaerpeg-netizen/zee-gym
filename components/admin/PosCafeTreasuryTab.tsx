@@ -25,9 +25,10 @@ interface PosCafeTreasuryProps {
   mode: "POS" | "TREASURY";
   staffUser: any;
   members: any[];
+  onDataChanged?: () => void;
 }
 
-export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafeTreasuryProps) {
+export default function PosCafeTreasuryTab({ mode, staffUser, members, onDataChanged }: PosCafeTreasuryProps) {
   const [products, setProducts] = useState<any[]>([]);
   const [recentSales, setRecentSales] = useState<any[]>([]);
   const [memberOrders, setMemberOrders] = useState<any[]>([]);
@@ -35,7 +36,17 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
   const [cart, setCart] = useState<Array<{ product: any; quantity: number }>>([]);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [handlingOrderId, setHandlingOrderId] = useState<string | null>(null);
+  const [posToast, setPosToast] = useState<{ ok: boolean; text: string } | null>(null);
   const [showAddProduct, setShowAddProduct] = useState(false);
+
+  const showToast = (ok: boolean, text: string) => {
+    setPosToast({ ok, text });
+    setTimeout(() => {
+      setPosToast((prev) => (prev?.text === text ? null : prev));
+    }, 4500);
+  };
   const [newProd, setNewProd] = useState({
     name: "",
     category: "DRINKS",
@@ -105,50 +116,67 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
   const cartTotal = cart.reduce((s, i) => s + i.product.price * i.quantity, 0);
 
   const handleCheckout = async () => {
-    if (cart.length === 0) return;
-    const res = await fetch("/api/pos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        items: cart.map((c) => ({
-          productId: c.product.id,
-          quantity: c.quantity,
-          unitPrice: c.product.price,
-        })),
-        memberId: selectedMemberId || null,
-        paymentMethod,
-        paidAmount: cartTotal,
-        cashierName: staffUser.name,
-      }),
-    });
-    const data = await res.json();
-    if (data.success) {
-      setCart([]);
-      setSelectedMemberId("");
-      loadPos();
-      loadTreasury();
-      alert(`✅ تم إتمام الفاتورة ${data.sale.saleNumber} بقيمة ${cartTotal} ج.م`);
-    } else {
-      alert(data.error || "تعذر إتمام البيع");
+    if (cart.length === 0 || checkingOut) return;
+    setCheckingOut(true);
+    const totalToPay = cartTotal;
+    try {
+      const res = await fetch("/api/pos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: cart.map((c) => ({
+            productId: c.product.id,
+            quantity: c.quantity,
+            unitPrice: c.product.price,
+          })),
+          memberId: selectedMemberId || null,
+          paymentMethod,
+          paidAmount: totalToPay,
+          cashierName: staffUser.name,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setCart([]);
+        setSelectedMemberId("");
+        showToast(true, `تم إتمام الفاتورة ${data.sale.saleNumber} بقيمة ${totalToPay} ج.م بنجاح`);
+        await Promise.all([loadPos(), loadTreasury()]);
+        onDataChanged?.();
+      } else {
+        showToast(false, data.error || "تعذر إتمام البيع");
+      }
+    } catch {
+      showToast(false, "تعذر الاتصال بالخادم أثناء إتمام الفاتورة");
+    } finally {
+      setCheckingOut(false);
     }
   };
 
   const handleOrderStatus = async (orderId: string, status: string) => {
-    const res = await fetch("/api/orders", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        orderId,
-        status,
-        handledByName: staffUser.name,
-      }),
-    });
-    const data = await res.json();
-    if (data.success) {
-      loadPos();
-      loadTreasury();
-    } else {
-      alert(data.error || "تعذر تحديث حالة الطلب");
+    if (handlingOrderId) return;
+    setHandlingOrderId(orderId);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          status,
+          handledByName: staffUser.name,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        await Promise.all([loadPos(), loadTreasury()]);
+        onDataChanged?.();
+        showToast(true, status === "COMPLETED" ? "تم تسليم الطلب وترحيله للخزينة" : "تم تحديث حالة الطلب");
+      } else {
+        showToast(false, data.error || "تعذر تحديث حالة الطلب");
+      }
+    } catch {
+      showToast(false, "تعذر الاتصال بالخادم");
+    } finally {
+      setHandlingOrderId(null);
     }
   };
 
@@ -163,9 +191,10 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
     if (data.success) {
       setShowAddProduct(false);
       setNewProd({ name: "", category: "DRINKS", price: "", cost: "", stockQuantity: "20", imageUrl: "" });
-      loadPos();
+      await loadPos();
+      showToast(true, "تمت إضافة الصنف بنجاح");
     } else {
-      alert(data.error || "خطأ في إضافة المنتج");
+      showToast(false, data.error || "خطأ في إضافة المنتج");
     }
   };
 
@@ -179,9 +208,11 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
     const data = await res.json();
     if (data.success) {
       setTxForm({ type: "OUT", category: "OTHER", amount: "", description: "", paymentMethod: "CASH" });
-      loadTreasury();
+      await loadTreasury();
+      onDataChanged?.();
+      showToast(true, "تم ترحيل حركة الخزينة بنجاح");
     } else {
-      alert(data.error || "فشل التسجيل");
+      showToast(false, data.error || "فشل التسجيل");
     }
   };
 
@@ -193,6 +224,20 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
 
     return (
       <div className="space-y-6">
+        {posToast && (
+          <div
+            className={`px-4 py-3 rounded-2xl border-2 text-xs font-black flex items-center justify-between shadow-sm ${
+              posToast.ok
+                ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                : "bg-rose-50 border-rose-300 text-rose-700"
+            }`}
+          >
+            <span>{posToast.text}</span>
+            <button type="button" onClick={() => setPosToast(null)} className="cursor-pointer opacity-70 hover:opacity-100">
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {/* Live Authenticated Member Orders Queue */}
         <div className="bg-white border-2 border-emerald-200 rounded-3xl p-5 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
@@ -449,11 +494,11 @@ export default function PosCafeTreasuryTab({ mode, staffUser, members }: PosCafe
 
                 <button
                   type="button"
-                  disabled={cart.length === 0}
+                  disabled={cart.length === 0 || checkingOut}
                   onClick={handleCheckout}
-                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer disabled:opacity-50"
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs cursor-pointer disabled:opacity-50 transition"
                 >
-                  اعتماد البيع والترحيل للخزينة
+                  {checkingOut ? "⏳ جاري اعتماد الفاتورة..." : "اعتماد البيع والترحيل للخزينة"}
                 </button>
               </div>
             </div>

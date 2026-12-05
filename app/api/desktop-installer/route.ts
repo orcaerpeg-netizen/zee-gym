@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const defaultOrigin = (
-    process.env.NEXT_PUBLIC_APP_URL || "https://zee-gym-ten.vercel.app"
+    process.env.NEXT_PUBLIC_APP_URL || "https://zee-gym-mu.vercel.app"
   ).replace(/\/+$/, "");
   const fwdHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
   const fwdProto = req.headers.get("x-forwarded-proto") || "https";
